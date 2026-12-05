@@ -59,6 +59,6 @@ npx vercel link --project mixtape-fm --scope harisankar-dev
 npx vercel deploy --prod
 ```
 
-The deployment uses the static `out/` directory. The app uses no server functions, data store, paid API, or hosted image processing. Hobby is for personal, non-commercial projects. Vercel documents 100 GB in included fast data transfer, 1 million CDN requests, and 100 deployments per day. Usage limits can pause features. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Vercel limits](https://vercel.com/docs/limits)
+The Vercel project uses the Other framework preset and serves the static `out/` directory. The app uses no server functions, data store, paid API, or hosted image processing. Hobby is for personal, non-commercial projects. Vercel documents 100 GB in included fast data transfer, 1 million CDN requests, and 100 deployments per day. Usage limits can pause features. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Vercel limits](https://vercel.com/docs/limits)
 
 Long notes and images can make links too long for messaging apps or QR codes. Use generated artwork, a shorter dedication, or JSON export if the link exceeds the limit. Official oEmbed does not provide reliable durations and can be blocked by the network or browser. The recipient shows duration once the YouTube player reports it. Videos can change availability at any time. An externally hosted image may display but refuse a Canvas export if its host blocks cross-origin access.
