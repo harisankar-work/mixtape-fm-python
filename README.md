@@ -1,20 +1,64 @@
 # mixtape.fm
 
-A little music, sent with feeling.
+**A love letter, told through music.** Pick up to 20 YouTube tracks, write something personal, choose a player, and send a digital gift.
 
-Create a digital mixtape with a personal note, a custom player style, and YouTube tracks. Share it with a link.
+![The mixtape.fm studio and its live cover preview](docs/screenshots/studio.jpg)
 
-## Features
+## Make a mixtape
 
-- Personalised title, sender, recipient, note, and cover image
-- Up to 20 YouTube tracks
-- Four player styles: CD, iPod, scrapbook, and webcore
-- Shareable links with mixtape details encoded in the URL
-- No database or Supabase required
+1. Paste YouTube links or IDs. Arrange the songs, edit titles, and add a note to each track.
+2. Add a dedication, pick artwork, and choose a player. Wrap it as a gift if you want the recipient to open it first.
+3. Preview the recipient view, then burn a link. Share it directly, print a gift card, or download a QR code when the link fits.
+4. Open **My mixtapes** to resume a draft, duplicate a mix, or export a backup. The library lives in this browser.
 
-## Run locally
+| Player | Interaction |
+| --- | --- |
+| [CD player](docs/screenshots/cd.jpg) | Open the jewel case, read the liner notes, and play the iridescent disc. |
+| [Cassette tape](docs/screenshots/cassette.jpg) | Play, stop, and flip between recorded sides. |
+| [iPod Classic](docs/screenshots/ipod.jpg) | Browse the track menu with a keyboard-accessible click wheel. |
+| [Scrapbook](docs/screenshots/scrapbook.jpg) | See the artwork and song notes on a paper spread. |
+| [Webcore](docs/screenshots/webcore.jpg) | Play tracks in a retro window with a decorative visualiser. |
 
-```bash
-pip install -r requirements.txt
-streamlit run app.py
+[Mobile studio in dark mode](docs/screenshots/mobile-dark.jpg)
+
+## How it works
+
+Next.js App Router exports static pages for the studio and recipient player. Strict TypeScript and Zod validate imports and links. React, Tailwind, Motion, Lucide, and dnd-kit handle the UI. One playback hook coordinates the five player layouts and loads the official YouTube IFrame API after a listener starts playback. It surfaces embed failures with retry, skip, and open-on-YouTube actions. The browser tries the official YouTube oEmbed endpoint and falls back to manual titles.
+
+New gifts store versioned, DEFLATE-compressed Base64URL in a URL fragment. Ordinary page requests omit the fragment. Anyone with a standard link can read its contents. Password protection uses PBKDF2-SHA-256 with 600,000 iterations, a random 16-byte salt, and AES-256-GCM with a random 12-byte IV. Send the password separately. A leaked link can be attacked offline, so choose a strong passphrase.
+
+The decoder caps link payloads at 16,000 characters and expanded JSON at 100,000 bytes. Legacy Python zlib links still open via the original `?mix=` parameter when pointed at the new app, subject to these bounds and safe image URL validation. The legacy query parameter travels in the HTTP request. The original Streamlit code is available at Git commit `8d4e7fe`.
+
+IndexedDB stores drafts and localStorage stores progress and preferences, with localStorage as a draft fallback. Export a backup before clearing browser data. A service worker caches the static application shell. Playback needs a connection to YouTube, which receives traffic when requesting metadata, thumbnails, or playback. External cover hosts receive image requests. Uploaded covers are resized and travel inside the link.
+
+## Run and test
+
+Use Node.js 24.
+
+```sh
+npm ci
+npm run dev
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
+
+`npm test` runs Vitest unit and format integration tests. Playwright uses Chromium on the production export and covers creation, playback state with a controlled YouTube double, share links across sessions, encryption, library restore, offline use, and axe rules. You can set `MIXTAPE_BASE_URL` to exercise a public deployment or `MIXTAPE_CHROMIUM` to use an installed Chromium.
+
+## Deploy on Vercel Hobby
+
+Deploy from the migration branch with a Hobby project and a free `vercel.app` domain. The project has no required environment variables.
+
+```sh
+git switch migration/nextjs
+npx vercel login
+npx vercel link --project mixtape-fm --scope harisankar-dev
+npx vercel deploy --prod
+```
+
+The deployment uses the static `out/` directory. The app uses no server functions, data store, paid API, or hosted image processing. Hobby is for personal, non-commercial projects. Vercel documents 100 GB in included fast data transfer, 1 million CDN requests, and 100 deployments per day. Usage limits can pause features. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Vercel limits](https://vercel.com/docs/limits)
+
+Long notes and images can make links too long for messaging apps or QR codes. Use generated artwork, a shorter dedication, or JSON export if the link exceeds the limit. Official oEmbed does not provide reliable durations and can be blocked by the network or browser. The recipient shows duration once the YouTube player reports it. Videos can change availability at any time. An externally hosted image may display but refuse a Canvas export if its host blocks cross-origin access.
