@@ -52,10 +52,10 @@ npm run test:e2e
 
 ## Deploy on Vercel Hobby
 
-Deploy from the migration branch with a Hobby project and a free `vercel.app` domain. The project has no required environment variables.
+Use `main` for production deployments on Vercel Hobby. The project serves [mixtape.fm](https://mixtape-fm.vercel.app/) on a free domain and has no required environment variables. For a manual production deploy, run:
 
 ```sh
-git switch migration/nextjs
+git switch main
 npx vercel login
 npx vercel link --project mixtape-fm --scope harisankar-dev
 npx vercel deploy --prod
