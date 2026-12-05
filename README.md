@@ -2,6 +2,8 @@
 
 **A love letter, told through music.** Pick up to 20 YouTube tracks, write something personal, choose a player, and send a digital gift.
 
+[Open the live studio](https://mixtape-fm.vercel.app/)
+
 ![The mixtape.fm studio and its live cover preview](docs/screenshots/studio.jpg)
 
 ## Make a mixtape
