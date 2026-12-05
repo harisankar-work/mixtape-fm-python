@@ -150,11 +150,8 @@ export function usePlayback(tracks: Track[], container: RefObject<HTMLDivElement
   }
   function stop() {
     pulse()
-    pending.current.play = false
-    player.current?.stopVideo()
-    seek(0)
-    setPlaying(false); setLoading(false)
-    if (progressKey) remember('progress.'+progressKey,JSON.stringify({index,time:0}))
+    select(index,false)
+    setLoading(false)
   }
   return {index,requested,playing,loading,position,duration,error,ended,toggle,retry,seek,stop,
     select:(i: number, play = false) => {pulse(); select(i,play || playing || loading)},

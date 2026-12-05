@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowUpRight, LockKeyhole } from 'lucide-react'
@@ -24,28 +24,47 @@ export default function Listen() {
   const [password,setPassword] = useState('')
   const [loading,setLoading] = useState(true)
   const [haptics,setHaptics] = useState(true)
+  const revision = useRef<symbol | null>(null)
   const encrypted = payload?.startsWith('e1.')
   useEffect(()=>{
-    let cancelled=false
-    function load() {
+    async function load() {
+      const generation=Symbol(); revision.current=generation
       const value=readShare(location.hash,location.search)
-      setMix(undefined);setError('');setPassword('');setPayload(value);setHaptics(preference('haptics')!=='off')
+      setMix(undefined);setError('');setPassword('');setPayload(value);setProgress(undefined)
+      setHaptics(preference('haptics')!=='off')
       if(!value){setLoading(false);setError('This gift link is missing its mixtape.');return}
       if(value.length>16000){setLoading(false);setError('This mixtape link is too large.');return}
       setLoading(true)
-      void fingerprint(value).then(next=>{if(!cancelled)setProgress(next)})
-      if(value.startsWith('e1.')) {setLoading(false);return}
-      void decodeMix(value).then(next=>{if(!cancelled)setMix(next)}).catch(cause=>{if(!cancelled)setError(cause.message)}).finally(()=>{if(!cancelled)setLoading(false)})
+      const progressKey=await fingerprint(value).catch(()=>undefined)
+      if(generation!==revision.current)return
+      setProgress(progressKey)
+      try {
+        if(!value.startsWith('e1.')) {
+          const next=await decodeMix(value)
+          if(generation===revision.current)setMix(next)
+        }
+      } catch(cause) {
+        if(generation===revision.current)setError(cause instanceof Error?cause.message:'The gift could not be opened.')
+      } finally {
+        if(generation===revision.current)setLoading(false)
+      }
     }
-    load()
-    return ()=>{cancelled=true}
+    void load()
+    addEventListener('hashchange',load)
+    return ()=>{revision.current=null;removeEventListener('hashchange',load)}
   },[])
   async function unlock(){
     if(!payload)return
+    const generation=revision.current
     setLoading(true);setError('')
-    try{setMix(await decodeMix(payload,password));setPassword('')}
-    catch(cause){setError(cause instanceof Error?cause.message:'The gift could not be opened.')}
-    finally{setLoading(false)}
+    try {
+      const next=await decodeMix(payload,password)
+      if(generation===revision.current){setMix(next);setPassword('')}
+    } catch(cause) {
+      if(generation===revision.current)setError(cause instanceof Error?cause.message:'The gift could not be opened.')
+    } finally {
+      if(generation===revision.current)setLoading(false)
+    }
   }
   return <Shell tagline={mix?.copy.brand_tagline}>
     <main className="listen-main content-width" id="main">
