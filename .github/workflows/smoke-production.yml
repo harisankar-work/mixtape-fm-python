@@ -1,0 +1,38 @@
+name: Smoke test production
+
+on:
+  deployment_status:
+  repository_dispatch:
+    types: [mixtape-production-deployed]
+  workflow_dispatch:
+    inputs:
+      verify_playback:
+        description: Check real YouTube playback in the mobile browser profiles
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run smoke:production
+        env:
+          MIXTAPE_SMOKE_ENGINE: ${{ matrix.engine }}
+          MIXTAPE_REAL_YOUTUBE: ${{ (inputs.verify_playback || github.event.client_payload.verify_playback == true) && '1' || '0' }}

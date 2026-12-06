@@ -34,7 +34,7 @@ New gifts store versioned, DEFLATE-compressed Base64URL in a URL fragment. Ordin
 
 The decoder caps link payloads at 16,000 characters and expanded JSON at 100,000 bytes. Legacy Python zlib links still open via the original `?mix=` parameter when pointed at the new app, subject to these bounds and safe image URL validation. The legacy query parameter travels in the HTTP request. The original Streamlit code is available at Git commit `8d4e7fe`.
 
-IndexedDB stores drafts and localStorage stores progress and preferences, with localStorage as a draft fallback. Export a backup before clearing browser data. A service worker caches the static application shell. Playback needs a connection to YouTube, which receives traffic when requesting metadata, thumbnails, or playback. External cover hosts receive image requests. Uploaded covers are resized and travel inside the link.
+IndexedDB stores drafts and localStorage stores progress and preferences, with localStorage as a draft fallback. Export a backup before clearing browser data. A service worker caches the essential studio and recipient files. Fonts and optional features are cached when used. If another tab changes a draft, you can reload the saved version or keep your edits in a separate copy. Playback needs a connection to YouTube, which receives traffic when requesting metadata, thumbnails, or playback. External cover hosts receive image requests. Uploaded covers are resized and travel inside the link.
 
 ## Run and test
 
@@ -64,10 +64,14 @@ npx vercel link --project mixtape-fm --scope harisankar-dev
 npx vercel deploy --prod
 ```
 
+For automatic releases, connect this repository in Vercel’s **Settings → Git** and use `main` as the production branch. The **Smoke test production** GitHub Actions workflow checks a successful production deployment in mobile Chromium and WebKit profiles. It can also run manually with optional real YouTube playback enabled.
+
+To run the same checks locally, install the browsers with `npx playwright install chromium webkit`, then run `npm run smoke:production` and `MIXTAPE_SMOKE_ENGINE=webkit npm run smoke:production`. Set `MIXTAPE_REAL_YOUTUBE=1` to include playback. For a physical-device check, open the sample gift on iPhone Safari and Android Chrome, start and pause the song, then background and reopen the browser to check that playback can resume.
+
 Recipient links use the public studio domain by default. A separate deployment can set `NEXT_PUBLIC_SHARE_ORIGIN` at build time to use its own public origin.
 
 The Vercel project uses the Other framework preset and serves the static `out/` directory. The app uses no server functions, data store, paid API, or hosted image processing. Hobby is for personal, non-commercial projects. Vercel documents 100 GB in included fast data transfer, 1 million CDN requests, and 100 deployments per day. Usage limits can pause features. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Vercel limits](https://vercel.com/docs/limits)
 
-Long notes and images can make links too long for messaging apps or QR codes. Use generated artwork, a shorter dedication, or JSON export if the link exceeds the limit. Official oEmbed does not provide reliable durations and can be blocked by the network or browser. The recipient shows duration once the YouTube player reports it. Videos can change availability at any time. An externally hosted image may display but refuse a Canvas export if its host blocks cross-origin access.
+The share step warns when a gift link is long. Use compact artwork, generated artwork, a shorter dedication, or JSON export if it exceeds the limit. The studio keeps the last generated link for each draft so you can copy the same gift later. Official oEmbed does not provide reliable durations and can be blocked by the network or browser. The recipient shows duration once the YouTube player reports it. Videos can change availability at any time. An externally hosted image may display but refuse a Canvas export if its host blocks cross-origin access.
 
 [sample-gift]: https://mixtape-fm.vercel.app/listen/#mix=z1.eJxFkE1uwyAQha-Cptu4CrZlE3Y9QTdRVKnqgsK4IXYAAXEaWb57h0ZtdvPzvac3s8AMkm8g2zwhSHhhZ_udVUA2-MjyEVn0ysAGEjqDkQiqI2obLLp8b53PRfrqkCXvvv6VV3VjR3_GZ2K0n__UabSOKl1cg8oZY2nTxSXMv-TkC_k0DF3XaJpcowogc7wgia3BBHJQU8LChhvIZaX8UemRFu8LjEgz2JpG9KLR1cB1X7W7rapE19SVEHXb9tjXGpG8Z_LzhJvTgfO3T73jLTy-sS-ujD9uhHuC8ihYP9Yfj15gSg
