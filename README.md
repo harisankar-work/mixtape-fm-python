@@ -5,7 +5,7 @@
 ## Live demo
 
 - Create a mixtape with at least one YouTube song, then copy its gift link. [Open the studio](https://mixtape-fm.vercel.app/)
-- See what a recipient gets. Select **Open your gift** to reveal the dedication and tracklist. [Open the sample gift][sample-gift]
+- See what a recipient gets. Select **Open your gift** to reveal the dedication and hear “Carefree” by Kevin MacLeod. [Open the sample gift][sample-gift]
 
 ![The mixtape.fm studio and its live cover preview](docs/screenshots/studio.jpg)
 
@@ -74,4 +74,4 @@ The Vercel project uses the Other framework preset and serves the static `out/` 
 
 The share step warns when a gift link is long. Use compact artwork, generated artwork, a shorter dedication, or JSON export if it exceeds the limit. The studio keeps the last generated link for each draft so you can copy the same gift later. Official oEmbed does not provide reliable durations and can be blocked by the network or browser. The recipient shows duration once the YouTube player reports it. Videos can change availability at any time. An externally hosted image may display but refuse a Canvas export if its host blocks cross-origin access.
 
-[sample-gift]: https://mixtape-fm.vercel.app/listen/#mix=z1.eJxFkE1uwyAQha-Cptu4CrZlE3Y9QTdRVKnqgsK4IXYAAXEaWb57h0ZtdvPzvac3s8AMkm8g2zwhSHhhZ_udVUA2-MjyEVn0ysAGEjqDkQiqI2obLLp8b53PRfrqkCXvvv6VV3VjR3_GZ2K0n__UabSOKl1cg8oZY2nTxSXMv-TkC_k0DF3XaJpcowogc7wgia3BBHJQU8LChhvIZaX8UemRFu8LjEgz2JpG9KLR1cB1X7W7rapE19SVEHXb9tjXGpG8Z_LzhJvTgfO3T73jLTy-sS-ujD9uhHuC8ihYP9Yfj15gSg
+[sample-gift]: https://mixtape-fm.vercel.app/listen/#mix=z1.eJxFkM1KxDAUhV8lHLepdNrS1uxEcKEOs3QhLkJ6OxPaSUqStpZS8CF8Qp9E4qCzPPB99-esmCB2HEGHniBwz876I8iBWGsdCydizsoGHJ5MQw4C4HCk9KDJhEs0NkT1YIh5a47_5iwXdrJnugWHstOf7TttIKDi1EGGQC5GPxpP4ZfsbSRv2rYscwWO2ckBIriROLxuyEO0svcU2WGBWDeO4KTqPMTbio4WCKRNXld1rpJ2p6qkuEtlUpd5ltR1VhQVVZkiAsekG7Jx_V69HuTT4zinuLbxIB21joh9f36xZ5q0YXupXsg217dxOSp2h-19-wFuIGie
