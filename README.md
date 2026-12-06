@@ -8,9 +8,9 @@
 
 ## Make a mixtape
 
-1. Paste YouTube links or IDs. Arrange the songs, edit titles, and add a note to each track.
+1. Paste at least one YouTube link or ID and click **Add tracks**. Arrange the songs, edit titles, and add a note to each track.
 2. Add a dedication, pick artwork, and choose a player. Wrap it as a gift if you want the recipient to open it first.
-3. Preview the recipient view, then burn a link. Share it directly, print a gift card, or download a QR code when the link fits.
+3. Open **Share**, select **Burn mixtape**, then **Copy link** and send the complete link to the recipient. They can open it without an account. If you enable password protection, send the password separately.
 4. Open **My mixtapes** to resume a draft, duplicate a mix, or export a backup. The library lives in this browser.
 
 | Player | Interaction |
@@ -60,6 +60,8 @@ npx vercel login
 npx vercel link --project mixtape-fm --scope harisankar-dev
 npx vercel deploy --prod
 ```
+
+Recipient links use the public studio domain by default. A separate deployment can set `NEXT_PUBLIC_SHARE_ORIGIN` at build time to use its own public origin.
 
 The Vercel project uses the Other framework preset and serves the static `out/` directory. The app uses no server functions, data store, paid API, or hosted image processing. Hobby is for personal, non-commercial projects. Vercel documents 100 GB in included fast data transfer, 1 million CDN requests, and 100 deployments per day. Usage limits can pause features. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Vercel limits](https://vercel.com/docs/limits)
 

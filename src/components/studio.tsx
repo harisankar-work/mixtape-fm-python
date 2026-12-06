@@ -76,6 +76,7 @@ export default function Studio() {
   const edited = useRef(false)
   const writes = useRef(0)
   const studio = useRef<HTMLElement>(null)
+  const hasSongs = mix.tracks.length > 0
   function openDraft(draft:Draft) {
     edited.current = false
     setMix(draft.mix);setId(draft.id);setTab(0);setView('studio');setSave('Saved on this device')
@@ -93,7 +94,7 @@ export default function Studio() {
         const info=JSON.parse(reply) as {recipient?:string;sender?:string}
         edited.current=true
         setMix({...blankMix(),recipient:typeof info.recipient==='string'?info.recipient.slice(0,80):'',sender:typeof info.sender==='string'?info.sender.slice(0,80):''})
-        setId(crypto.randomUUID());setTab(1)
+        setId(crypto.randomUUID());setTab(0)
         requestAnimationFrame(()=>studio.current?.scrollIntoView())
       } catch {}
     }
@@ -163,9 +164,9 @@ export default function Studio() {
             <div className="studio-heading"><div><p className="eyebrow"><AudioLines size={16}/> MIXTAPE STUDIO</p><h2>Make it yours.</h2></div><div className="save-status"><span role="status">{save || 'Drafts save on this device'}</span>{save.startsWith('Draft could') && <button className="button compact" onClick={()=>downloadJson(mix,slug(mix.title)+'.json')}>Export draft</button>}</div></div>
             <div className="studio-grid">
               <div className="workbench">
-                <nav className="steps" aria-label="Creator steps">{steps.map(({name,icon:Icon},index)=><button key={name} type="button" aria-current={tab===index?'step':undefined} onClick={()=>setTab(index)}><Icon size={16}/><span>{name}</span></button>)}</nav>
+                <nav className="steps" aria-label="Creator steps">{steps.map(({name,icon:Icon},index)=><button key={name} type="button" aria-current={tab===index?'step':undefined} disabled={index>0 && !hasSongs} onClick={()=>setTab(index)}><Icon size={16}/><span>{name}</span></button>)}</nav>
                 <div className="step-body">
-                  {tab===0 && <><h3>{mix.copy.tracklist_heading || 'Choose your songs'}</h3><p className="step-description">Start with the songs you want them to hear.</p><Tracks tracks={mix.tracks} sides={mix.sides} onChange={tracks=>update({tracks})}/></>}
+                  {tab===0 && <><h3>{mix.copy.tracklist_heading || 'Choose your songs'}</h3><p className="step-description">{hasSongs ? 'Start with the songs you want them to hear.' : 'Add at least one song to continue.'}</p><Tracks tracks={mix.tracks} sides={mix.sides} onChange={tracks=>update({tracks})}/></>}
                   {tab===1 && <><h3>Make it personal</h3><p className="step-description">A few words can change how a song feels.</p><Details mix={mix} update={update} haptics={haptics} setHaptics={value=>{setHaptics(value);remember('haptics',value?'on':'off')}}/></>}
                   {tab===2 && <><h3>Choose a player</h3><p className="step-description">Pick how the mixtape will look and feel.</p><div className="formats">{skins.map(skin=>{
                     const Icon=formats[skin]
@@ -173,14 +174,14 @@ export default function Studio() {
                   })}</div></>}
                   {tab===3 && <><h3>Burn and share</h3><p className="step-description">Preview the gift, then make a link to send.</p><Sharing mix={mix} key={JSON.stringify(mix)}/></>}
                 </div>
-                {tab<3 && <div className="step-foot">{tab>0?<button className="text-button" onClick={()=>setTab(tab-1)}><ArrowLeft size={17}/>Back</button>:<span/>}<button className="button" onClick={()=>setTab(tab+1)}>{tab===0?'Add details':tab===1?'Choose player':'Continue to sharing'} <ArrowRight size={17}/></button></div>}
+                {tab<3 && <div className="step-foot">{tab>0?<button className="text-button" onClick={()=>setTab(tab-1)}><ArrowLeft size={17}/>Back</button>:<span/>}<button className="button" disabled={!hasSongs} onClick={()=>setTab(tab+1)}>{tab===0?'Add details':tab===1?'Choose player':'Continue to sharing'} <ArrowRight size={17}/></button></div>}
               </div>
               <aside className="preview-card" aria-label="Live preview">
                 <div className="preview-head"><h3>{mix.copy.preview_heading || 'Live preview'}</h3><span><i/> LIVE</span></div>
                 <div className="preview-stage">
                   <div className={'preview-object object-'+mix.skin}><div className="preview-disc"/><Cover mix={mix}/></div>
                 </div>
-                <div className="preview-meta"><div><strong>{mix.title || 'Untitled mixtape'}</strong><small>{skinName[mix.skin]} · {mix.tracks.length} {mix.tracks.length===1?'track':'tracks'}</small></div><button className="button compact" onClick={()=>setDialog('preview')}><Eye size={16}/>Preview</button></div>
+                <div className="preview-meta"><div><strong>{mix.title || 'Untitled mixtape'}</strong><small>{skinName[mix.skin]} · {mix.tracks.length} {mix.tracks.length===1?'track':'tracks'}</small></div><button className="button compact" disabled={!hasSongs} onClick={()=>setDialog('preview')}><Eye size={16}/>Preview</button></div>
               </aside>
             </div>
             {mix.copy.footer_text && <p>{mix.copy.footer_text}</p>}

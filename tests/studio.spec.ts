@@ -30,8 +30,28 @@ async function link(page:Page,password?:string) {
   }
   await page.getByRole('button',{name:'Burn mixtape',exact:true}).click()
   await expect(page.getByLabel('Gift link')).toBeVisible()
-  return page.getByLabel('Gift link').inputValue()
+  const generated = new URL(await page.getByLabel('Gift link').inputValue())
+  expect(generated.origin).toBe('https://mixtape-fm.vercel.app')
+  // Serve the same recipient route from the build under test.
+  return new URL(generated.pathname+generated.hash,page.url()).href
 }
+
+test('requires a song before advancing and locks steps again when the last song is removed',async({page})=>{
+  await start(page)
+  const next=page.getByRole('button',{name:'Add details',exact:true})
+  const locked=['Details','Player','Share','Preview'].map(name=>page.getByRole('button',{name,exact:true}))
+  await expect(page.getByText('Add at least one song to continue.')).toBeVisible()
+  await page.getByLabel('YouTube links or video IDs').fill('https://example.com/invalid')
+  await page.getByRole('button',{name:'Add tracks',exact:true}).click()
+  await expect(next).toBeDisabled()
+  for(const button of locked)await expect(button).toBeDisabled()
+  await tracks(page,[videos[0]])
+  await expect(next).toBeEnabled()
+  for(const button of locked)await expect(button).toBeEnabled()
+  await page.getByRole('button',{name:'Remove Track 1'}).click()
+  await expect(next).toBeDisabled()
+  for(const button of locked)await expect(button).toBeDisabled()
+})
 
 test('creates, edits, reorders, removes and previews songs with metadata quota fallback',async({page})=>{
   await start(page)
@@ -79,6 +99,10 @@ test('reopens a wrapped gift in a fresh context and starts a reply',async({page,
   await recipient.goto(url)
   await expect(recipient.getByRole('heading',{name:'For your rainy days'})).toBeVisible()
   await recipient.getByRole('button',{name:'Make a reply mixtape'}).click()
+  await expect(recipient.getByRole('heading',{name:'Choose your songs'})).toBeVisible()
+  await recipient.route('https://www.youtube.com/oembed?**',route=>route.abort())
+  await tracks(recipient,[videos[2]])
+  await recipient.getByRole('button',{name:'Details',exact:true}).click()
   await expect(recipient.getByLabel('For',{exact:true})).toHaveValue('Hari')
   await expect(recipient.getByLabel('From',{exact:true})).toHaveValue('Sam')
   await context.close()

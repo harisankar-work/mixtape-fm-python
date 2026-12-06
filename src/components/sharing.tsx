@@ -8,6 +8,8 @@ import { coverDownload, downloadJson, slug } from '@/lib/artwork'
 import { type Mix } from '@/lib/model'
 import { Cover } from './art'
 
+const shareOrigin = process.env.NEXT_PUBLIC_SHARE_ORIGIN || 'https://mixtape-fm.vercel.app'
+
 const burnMotion = {
   cd:{initial:{scale:.78,rotate:-170},animate:{scale:1,rotate:180}},
   cassette:{initial:{scale:.9,y:10},animate:{scale:1,y:0}},
@@ -37,7 +39,7 @@ export function Sharing({mix}: {mix:Mix}) {
     try {
       if (protect && password.length < 8) throw new Error('Use at least 8 characters for the password.')
       const payload = await encodeMix(mix,protect?password:undefined)
-      const url = new URL('/listen/',location.origin)
+      const url = new URL('/listen/',shareOrigin)
       url.hash='mix='+payload
       setLink(url.href);setPassword('');setBurning(!reduce)
     } catch (cause) { setError(cause instanceof Error?cause.message:'Could not create a share link.') }
@@ -75,7 +77,8 @@ export function Sharing({mix}: {mix:Mix}) {
       <button className="button compact" onClick={()=>setBurning(false)}>Skip animation</button>
     </div>}
     {link && !burning && <>
-      <div className="notice success"><Check size={18}/>Your mixtape is ready to give.</div>
+      <div className="notice success"><Check size={18}/>Your mixtape is ready to send.</div>
+      <p className="field-hint">{protect ? 'Send the link and give the recipient the password separately.' : 'Send this link to your recipient. Anyone with the link can open it without signing in.'}</p>
       <label>Gift link<input readOnly value={link} onFocus={e=>e.currentTarget.select()}/></label>
       {link.length>2000 && <p className="notice">This link is long. Some messaging apps may truncate it.</p>}
       <div className="button-row">
