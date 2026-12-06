@@ -1,4 +1,4 @@
-import { type Mix } from './model'
+import { imageData, type Mix } from './model'
 
 export function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
@@ -11,24 +11,35 @@ export function download(blob: Blob, name: string) {
 export const downloadJson = (value: unknown, name: string) => download(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),name)
 export const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64) || 'mixtape'
 
-export async function prepareCover(file: File) {
-  if (!['image/png','image/jpeg','image/webp','image/avif'].includes(file.type) || file.size > 15*1024*1024) {
-    throw new Error('Choose a JPEG, PNG, WebP or AVIF image up to 15 MB.')
-  }
-  const bitmap = await createImageBitmap(file)
+async function resizeCover(source: Blob, sizes: number[], limit: number, quality: number) {
+  const bitmap = await createImageBitmap(source)
   try {
     const canvas = document.createElement('canvas')
     const context = canvas.getContext('2d')
     if (!context) throw new Error('Image processing is unavailable.')
     const crop = Math.min(bitmap.width,bitmap.height)
-    for (const size of [320,256,192,128,96]) {
+    for (const size of sizes) {
       canvas.width = canvas.height = size
       context.drawImage(bitmap,(bitmap.width-crop)/2,(bitmap.height-crop)/2,crop,crop,0,0,size,size)
-      const data = canvas.toDataURL('image/webp',0.65)
-      if (data.length <= 7500) return data
+      const data = canvas.toDataURL('image/webp',quality)
+      if (data.length <= limit) return data
     }
     throw new Error('This image could not be compressed enough for a share link.')
   } finally { bitmap.close() }
+}
+export async function prepareCover(file: File) {
+  if (!['image/png','image/jpeg','image/webp','image/avif'].includes(file.type) || file.size > 15*1024*1024) {
+    throw new Error('Choose a JPEG, PNG, WebP or AVIF image up to 15 MB.')
+  }
+  return resizeCover(file,[320,256,192,128,96],7500,0.65)
+}
+export async function compactCover(data: string) {
+  if(data.length > 60000 || !imageData.test(data))throw new Error('Choose an uploaded image for compact artwork.')
+  if(data.length <= 1500)return data
+  const separator=data.indexOf(',')
+  const bytes=Uint8Array.from(atob(data.slice(separator+1)),character=>character.charCodeAt(0))
+  const source=new Blob([bytes],{type:data.slice(5,data.indexOf(';'))})
+  return resizeCover(source,[128,96,72,56,40,28,20],1500,0.45)
 }
 
 export async function coverDownload(mix: Mix) {

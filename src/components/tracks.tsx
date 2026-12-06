@@ -5,12 +5,12 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowDown, ArrowUp, Copy, GripVertical, Music2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { MAX_TRACKS, moveTrack, type Track } from '@/lib/model'
-import { cachedMetadata, parseVideo, thumbnail } from '@/lib/youtube'
+import { parseVideo, thumbnail } from '@/lib/youtube'
 import { clock } from '@/lib/playback'
 
-type Status = 'checking'|'found'|'unavailable'|'manual'
+export type TrackStatus = 'checking'|'found'|'unavailable'|'manual'
 function Row({track,index,total,sides,status,update,remove,duplicate,move,lookup}: {
-  track:Track;index:number;total:number;sides:boolean;status?:Status;
+  track:Track;index:number;total:number;sides:boolean;status?:TrackStatus;
   update:(track:Track)=>void;remove:()=>void;duplicate:()=>void;move:(to:number)=>void;lookup:(track:Track)=>void;
 }) {
   const [editing,setEditing] = useState(false)
@@ -48,25 +48,17 @@ function Row({track,index,total,sides,status,update,remove,duplicate,move,lookup
   /* eslint-enable react-hooks/refs */
 }
 
-export function Tracks({tracks,onChange,sides}: {tracks:Track[];onChange:(value:Track[])=>void;sides:boolean}) {
+export function Tracks({tracks,onChange,sides,status,lookup}: {
+  tracks:Track[];onChange:(value:Track[])=>void;sides:boolean;status:Record<string,TrackStatus>;
+  lookup:(track:Track,replaceTitle?:boolean)=>void;
+}) {
   const [input,setInput] = useState('')
   const [message,setMessage] = useState('')
   const [duplicates,setDuplicates] = useState<string[]>([])
-  const [status,setStatus] = useState<Record<string,Status>>({})
   const current = useRef(tracks)
-  const mounted = useRef<HTMLDivElement>(null)
   useEffect(()=>{current.current = tracks},[tracks])
   const apply = (next:Track[]) => { current.current = next; onChange(next) }
   const sensors = useSensors(useSensor(PointerSensor,{activationConstraint:{distance:6}}),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates}))
-  async function lookup(track:Track, replaceTitle = false) {
-    setStatus(old=>({...old,[track.key]:'checking'}))
-    const meta = await cachedMetadata(track.video)
-    if (!mounted.current || !current.current.some(item=>item.key===track.key && item.video===track.video)) return
-    setStatus(old=>({...old,[track.key]:meta.status}))
-    if (meta.title && replaceTitle) {
-      apply(current.current.map(item=>item.key===track.key && item.title===track.title ? {...item,title:meta.title ?? item.title} : item))
-    }
-  }
   function add(ids:string[]) {
     const room = MAX_TRACKS-current.current.length
     const added = ids.slice(0,room).map((video,i):Track=>({key:crypto.randomUUID(),video,title:'Track '+(current.current.length+i+1),note:'',side:'A'}))
@@ -93,7 +85,7 @@ export function Tracks({tracks,onChange,sides}: {tracks:Track[];onChange:(value:
   }
   const titleOf = (key: string | number) => tracks.find(track => track.key === key)?.title ?? 'track'
   const positionOf = (key: string | number) => tracks.findIndex(track => track.key === key) + 1
-  return <div ref={mounted}>
+  return <div>
     <form className="track-add" onSubmit={submit}>
       <label htmlFor="youtube-input">YouTube links or video IDs</label>
       <div className="add-row"><textarea id="youtube-input" rows={1} maxLength={15000} placeholder="Paste YouTube links here" value={input} onChange={e=>setInput(e.target.value)} disabled={tracks.length>=MAX_TRACKS}/>

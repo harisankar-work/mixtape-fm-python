@@ -4,11 +4,16 @@ import { mixSchema, type Mix } from './model'
 
 export const draftSchema = z.strictObject({
   id:z.string().min(1).max(64), mix:mixSchema, updated:z.number().int().nonnegative(),
+  revision:z.string().uuid().optional(),
 })
 const librarySchema = z.strictObject({ v:z.literal(1), drafts:z.array(draftSchema).max(150) })
 export type Draft = z.infer<typeof draftSchema>
 const storeKey = 'mixtape.library.v1'
 const fallbackKey = storeKey + '.fallback'
+export const draftRevision = (draft: Draft) => draft.revision ?? String(draft.updated)
+export class DraftConflict extends Error {
+  constructor() { super('This draft changed in another tab or was deleted.') }
+}
 
 export function recoverLibrary(raw: unknown) {
   if (raw === undefined || raw === null) return {drafts:[] as Draft[], recovered:false}
@@ -45,28 +50,45 @@ async function changeLibrary(change: (drafts: Draft[]) => Draft[]) {
   try {
     await update(storeKey, raw => librarySchema.parse({v:1,drafts:change(mergeDrafts(recoverLibrary(raw).drafts,fallback.drafts))}))
     try { localStorage.removeItem(fallbackKey) } catch {}
-  } catch {
+  } catch(cause) {
+    if(cause instanceof DraftConflict)throw cause
     const current = await loadLibrary()
     localStorage.setItem(fallbackKey, JSON.stringify(librarySchema.parse({v:1,drafts:change(current.drafts)})))
   }
 }
-export const saveDraft = (draft: Draft) => changeLibrary(drafts => [draft, ...drafts.filter(item => item.id !== draft.id)])
-export async function deleteDraft(id: string) {
+function checkRevision(current: Draft | undefined, expected: string | undefined) {
+  if ((current && draftRevision(current)) !== expected) throw new DraftConflict()
+}
+export async function saveDraft(draft: Draft, expected?: string) {
+  const next = {...draft,revision:crypto.randomUUID()}
+  await changeLibrary(drafts => {
+    checkRevision(drafts.find(item=>item.id===draft.id),expected)
+    return [next, ...drafts.filter(item => item.id !== draft.id)]
+  })
+  return next
+}
+export async function deleteDraft(id: string, expected: string) {
+  const remove = (drafts:Draft[]) => {
+    checkRevision(drafts.find(item=>item.id===id),expected)
+    return drafts.filter(item=>item.id!==id)
+  }
   const fallback = fallbackLibrary()
   try {
-    await update(storeKey, raw => ({v:1,drafts:mergeDrafts(recoverLibrary(raw).drafts,fallback.drafts).filter(item => item.id !== id)}))
+    await update(storeKey, raw => ({v:1,drafts:remove(mergeDrafts(recoverLibrary(raw).drafts,fallback.drafts))}))
     try { localStorage.removeItem(fallbackKey) } catch {}
-  } catch {
+  } catch(cause) {
+    if(cause instanceof DraftConflict)throw cause
     let primary: unknown
     try { primary = await get(storeKey) } catch {}
     if (recoverLibrary(primary).drafts.some(item => item.id === id)) throw new Error('Could not delete this mixtape.')
-    localStorage.setItem(fallbackKey,JSON.stringify({v:1,drafts:fallback.drafts.filter(item => item.id !== id)}))
+    localStorage.setItem(fallbackKey,JSON.stringify({v:1,drafts:remove(fallbackLibrary().drafts)}))
   }
+  try { localStorage.removeItem('mixtape.last-gift.'+id) } catch {}
 }
 export async function restoreLibrary(drafts: Draft[]) {
   await changeLibrary(current => mergeDrafts(current,drafts))
 }
-export const libraryExport = (drafts: Draft[]) => ({v:1,drafts})
+export const libraryExport = (drafts: Draft[]) => ({v:1,drafts:drafts.map(({id,mix,updated})=>({id,mix,updated}))})
 export function parseImport(raw: unknown): {mix?: Mix; drafts?: Draft[]} {
   const individual = mixSchema.safeParse(raw)
   if (individual.success) return {mix:individual.data}

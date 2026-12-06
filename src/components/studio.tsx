@@ -3,14 +3,16 @@ import { useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, BookOpen, CassetteTape, Check, Disc3, Eye, FolderOpen, Gift, Headphones, Heart, Monitor, Music2, Play, Radio, Smartphone, Upload } from 'lucide-react'
 import { blankMix, labels, patterns, safeImage, skinName, skins, type Mix } from '@/lib/model'
-import { loadLibrary, preference, remember, saveDraft, type Draft } from '@/lib/storage'
+import { DraftConflict, draftRevision, loadLibrary, preference, remember, saveDraft, type Draft } from '@/lib/storage'
 import { readShare } from '@/lib/share'
 import { downloadJson, prepareCover, slug } from '@/lib/artwork'
 import { Cover, HeroArt } from './art'
 import { Dialog } from './dialog'
 import { Library } from './library'
 import { Shell } from './shell'
-import { Tracks } from './tracks'
+import { Tracks, type TrackStatus } from './tracks'
+import { cachedMetadata } from '@/lib/youtube'
+import type { Track } from '@/lib/model'
 
 const Player = dynamic(()=>import('./player'),{loading:()=> <p role="status">Loading player…</p>})
 const Sharing = dynamic(()=>import('./sharing').then(module=>module.Sharing))
@@ -24,13 +26,18 @@ const demo:Mix = {...blankMix(),title:'Songs for the long way home',sender:'mixt
   {key:'demo-2',title:'Take On Me',video:'djV11Xbc914',note:'One to sing along to.',side:'A'},
 ]}
 
-function Details({mix,update,haptics,setHaptics}: {mix:Mix;update:(value:Partial<Mix>)=>void;haptics:boolean;setHaptics:(value:boolean)=>void}) {
+function Details({mix,update,haptics,setHaptics,titleRequired}: {
+  mix:Mix;update:(value:Partial<Mix>)=>void;haptics:boolean;setHaptics:(value:boolean)=>void;titleRequired:boolean
+}) {
   const [error,setError] = useState('')
   const [url,setUrl] = useState(mix.cover.startsWith('data:')?'':mix.cover)
   const [uploading,setUploading] = useState(false)
   const upload = useRef<HTMLInputElement>(null)
+  const titleInput = useRef<HTMLInputElement>(null)
+  useEffect(()=>{if(titleRequired)titleInput.current?.focus()},[titleRequired])
   return <div className="fields">
-    <label>Mixtape title<input value={mix.title} maxLength={100} placeholder="Songs for the long way home" onChange={e=>update({title:e.target.value})}/></label>
+    <label>Mixtape title<input ref={titleInput} required aria-invalid={titleRequired || undefined} aria-describedby={titleRequired?'required-title':undefined} value={mix.title} maxLength={100} placeholder="Songs for the long way home" onChange={e=>update({title:e.target.value})}/></label>
+    {titleRequired && <p id="required-title" className="error" role="alert">Give your mixtape a title before sharing.</p>}
     <div className="field-pair"><label>From<input value={mix.sender} maxLength={80} placeholder="Your name" onChange={e=>update({sender:e.target.value})}/></label><label>For<input value={mix.recipient} maxLength={80} placeholder="Their name" onChange={e=>update({recipient:e.target.value})}/></label></div>
     <label>Dedication<textarea rows={4} value={mix.note} maxLength={700} placeholder="Tell them why you picked these songs." onChange={e=>update({note:e.target.value})}/></label>
     <fieldset className="art-options"><legend>Cover artwork</legend>
@@ -61,6 +68,10 @@ function Details({mix,update,haptics,setHaptics}: {mix:Mix;update:(value:Partial
   </div>
 }
 
+function editSession(revision?:string) {
+  return {revision,queue:Promise.resolve(),conflict:false,lookups:new Map<string,symbol>()}
+}
+
 export default function Studio() {
   const [mix,setMix] = useState(blankMix)
   const [id,setId] = useState('')
@@ -73,12 +84,18 @@ export default function Studio() {
   const [haptics,setHaptics] = useState(true)
   const [legacy,setLegacy] = useState(false)
   const [ready,setReady] = useState(false)
+  const [titleRequired,setTitleRequired] = useState(false)
+  const [conflict,setConflict] = useState('')
+  const [trackStatus,setTrackStatus] = useState<Record<string,TrackStatus>>({})
+  const editor = useRef(editSession())
   const edited = useRef(false)
   const writes = useRef(0)
   const studio = useRef<HTMLElement>(null)
   const hasSongs = mix.tracks.length > 0
   function openDraft(draft:Draft) {
     edited.current = false
+    editor.current = editSession(draftRevision(draft))
+    setConflict('');setTitleRequired(false);setTrackStatus({})
     setMix(draft.mix);setId(draft.id);setTab(0);setView('studio');setSave('Saved on this device')
     remember('active-draft',draft.id)
     requestAnimationFrame(()=>studio.current?.scrollIntoView({block:'start'}))
@@ -87,14 +104,17 @@ export default function Studio() {
     /* eslint-disable react-hooks/set-state-in-effect -- Read the fragment and local preferences after hydration. */
     if(readShare(location.hash,location.search)!==null){setLegacy(true);return}
     setHaptics(preference('haptics')!=='off')
-    const reply = sessionStorage.getItem('mixtape.reply')
+    const initialEditor = editor.current
+    let reply:string|null = null
+    try { reply=sessionStorage.getItem('mixtape.reply') } catch {}
     if(reply){
-      sessionStorage.removeItem('mixtape.reply')
       try{
+        sessionStorage.removeItem('mixtape.reply')
         const info=JSON.parse(reply) as {recipient?:string;sender?:string}
         edited.current=true
         setMix({...blankMix(),recipient:typeof info.recipient==='string'?info.recipient.slice(0,80):'',sender:typeof info.sender==='string'?info.sender.slice(0,80):''})
-        setId(crypto.randomUUID());setTab(0)
+        const fresh=crypto.randomUUID()
+        setId(fresh);setTab(0);remember('active-draft',fresh)
         requestAnimationFrame(()=>studio.current?.scrollIntoView())
       } catch {}
     }
@@ -102,19 +122,37 @@ export default function Studio() {
     void loadLibrary().then(result=>{
       setDrafts(result.drafts)
       const active = result.drafts.find(draft=>draft.id===preference('active-draft'))
-      if(active && !reply && !edited.current){setId(active.id);setMix(active.mix);setSave('Saved on this device')}
+      if(active && !reply && !edited.current && editor.current===initialEditor){
+        editor.current=editSession(draftRevision(active))
+        setId(active.id);setMix(active.mix);setSave('Saved on this device')
+      }
       if(result.recovered)setSave('Recovered readable drafts from browser storage')
       setReady(true)
     })
   },[])
   useEffect(()=>{
     if(!edited.current || !id || !ready)return
+    const session=editor.current
     const write = ++writes.current
     const draft={id,mix,updated:Date.now()}
-    void saveDraft(draft).then(()=>{
-      if(write===writes.current){setSave('Saved on this device');setDrafts(old=>[draft,...old.filter(item=>item.id!==id)])}
-    }).catch(()=>{
-      if(write===writes.current)setSave('Draft could not be saved. Export a copy before leaving.')
+    const latest=()=>editor.current===session && writes.current===write
+    session.queue=session.queue.then(async()=>{
+      if(session.conflict)return
+      if(latest())setSave('Saving draft…')
+      try {
+        const saved=await saveDraft(draft,session.revision)
+        session.revision=draftRevision(saved)
+        setDrafts(old=>[saved,...old.filter(item=>item.id!==id)])
+        if(latest())setSave('Saved on this device')
+      } catch(cause) {
+        if(cause instanceof DraftConflict){
+          session.conflict=true
+          if(editor.current===session){
+            setConflict('This draft changed in another tab or was deleted. Your edits are still here.')
+            setSave('Draft could not be saved')
+          }
+        } else if(latest())setSave('Draft could not be saved. Export a copy before leaving.')
+      }
     })
   },[mix,id,ready])
   useEffect(()=>{
@@ -125,15 +163,62 @@ export default function Studio() {
   },[save])
   function update(value:Partial<Mix>) {
     edited.current=true
-    setSave('Saving draft…')
+    if(!editor.current.conflict)setSave('Saving draft…')
     if(!id){const fresh=crypto.randomUUID();setId(fresh);remember('active-draft',fresh)}
     setMix(current=>({...current,...value}))
   }
   function newMix(){
     edited.current=false
+    editor.current=editSession()
+    setConflict('');setTitleRequired(false);setTrackStatus({})
     remember('active-draft','')
     setId('');setMix(blankMix());setSave('');setTab(0);setView('studio')
     requestAnimationFrame(()=>studio.current?.scrollIntoView({block:'start'}))
+  }
+  async function lookupTrack(track:Track, replaceTitle=false) {
+    const session=editor.current
+    const lookup=Symbol()
+    session.lookups.set(track.key,lookup)
+    setTrackStatus(status=>({...status,[track.key]:'checking'}))
+    const meta=await cachedMetadata(track.video)
+    if(editor.current!==session || session.lookups.get(track.key)!==lookup)return
+    session.lookups.delete(track.key)
+    setTrackStatus(status=>({...status,[track.key]:meta.status}))
+    if(meta.title && replaceTitle){
+      const title=meta.title
+      setMix(current=>{
+        const song=current.tracks.find(item=>item.key===track.key)
+        if(!song || song.video!==track.video || song.title!==track.title)return current
+        return {...current,tracks:current.tracks.map(item=>item===song?{...item,title}:item)}
+      })
+    }
+  }
+  function goStep(next:number){
+    if(next>0 && !hasSongs)return
+    if(next===3 && !mix.title.trim()){
+      setTitleRequired(true)
+      setTab(1)
+      return
+    }
+    setTitleRequired(false)
+    setTab(next)
+  }
+  async function reloadDraft(){
+    const session=editor.current
+    const {drafts}=await loadLibrary()
+    if(editor.current!==session)return
+    const newer=drafts.find(draft=>draft.id===id)
+    if(newer)openDraft(newer)
+    else setConflict('The saved draft was deleted. Save a copy to keep your edits.')
+  }
+  function saveCopy(){
+    editor.current=editSession()
+    edited.current=true
+    setConflict('')
+    const fresh=crypto.randomUUID()
+    setId(fresh);remember('active-draft',fresh)
+    setMix(current=>({...current,title:(current.title || 'Untitled').slice(0,92)+' (copy)'}))
+    setSave('Saving draft…')
   }
   function goStudio(){setView('studio');requestAnimationFrame(()=>studio.current?.scrollIntoView({block:'start'}))}
   async function goLibrary(){
@@ -146,7 +231,7 @@ export default function Studio() {
     <button type="button" className={view==='studio'?'nav-active':''} onClick={goStudio}><AudioLines size={16}/>Studio</button>
     <button type="button" className={view==='library'?'nav-active':''} onClick={()=>void goLibrary()}><FolderOpen size={16}/>My mixtapes</button>
   </nav>}>
-    <main id="main">
+    <main id="main" tabIndex={-1}>
       {view==='library' ? <Library drafts={drafts} onOpen={openDraft} onChange={setDrafts} onNew={newMix}/> :
       <>
         <section className="hero content-width">
@@ -162,19 +247,22 @@ export default function Studio() {
         <section className="studio" ref={studio} id="studio">
           <div className="content-width studio-inner">
             <div className="studio-heading"><div><p className="eyebrow"><AudioLines size={16}/> MIXTAPE STUDIO</p><h2>Make it yours.</h2></div><div className="save-status"><span role="status">{save || 'Drafts save on this device'}</span>{save.startsWith('Draft could') && <button className="button compact" onClick={()=>downloadJson(mix,slug(mix.title)+'.json')}>Export draft</button>}</div></div>
+            {conflict && <div className="notice draft-conflict" role="alert"><p>{conflict}</p>
+              <div className="button-row"><button className="button compact" type="button" onClick={()=>void reloadDraft()}>Reload saved draft</button><button className="button primary compact" type="button" onClick={saveCopy}>Save a copy</button></div>
+            </div>}
             <div className="studio-grid">
               <div className="workbench">
-                <nav className="steps" aria-label="Creator steps">{steps.map(({name,icon:Icon},index)=><button key={name} type="button" aria-current={tab===index?'step':undefined} disabled={index>0 && !hasSongs} onClick={()=>setTab(index)}><Icon size={16}/><span>{name}</span></button>)}</nav>
+                <nav className="steps" aria-label="Creator steps">{steps.map(({name,icon:Icon},index)=><button key={name} type="button" aria-current={tab===index?'step':undefined} disabled={index>0 && !hasSongs} onClick={()=>goStep(index)}><Icon size={16}/><span>{name}</span></button>)}</nav>
                 <div className="step-body">
-                  {tab===0 && <><h3>{mix.copy.tracklist_heading || 'Choose your songs'}</h3><p className="step-description">{hasSongs ? 'Start with the songs you want them to hear.' : 'Add at least one song to continue.'}</p><Tracks tracks={mix.tracks} sides={mix.sides} onChange={tracks=>update({tracks})}/></>}
-                  {tab===1 && <><h3>Make it personal</h3><p className="step-description">A few words can change how a song feels.</p><Details mix={mix} update={update} haptics={haptics} setHaptics={value=>{setHaptics(value);remember('haptics',value?'on':'off')}}/></>}
+                  {tab===0 && <><h3>{mix.copy.tracklist_heading || 'Choose your songs'}</h3><p className="step-description">{hasSongs ? 'Start with the songs you want them to hear.' : 'Add at least one song to continue.'}</p><Tracks tracks={mix.tracks} sides={mix.sides} status={trackStatus} lookup={(track,replace)=>void lookupTrack(track,replace)} onChange={tracks=>update({tracks})}/></>}
+                  {tab===1 && <><h3>Make it personal</h3><p className="step-description">A few words can change how a song feels.</p><Details mix={mix} update={update} titleRequired={titleRequired && !mix.title.trim()} haptics={haptics} setHaptics={value=>{setHaptics(value);remember('haptics',value?'on':'off')}}/></>}
                   {tab===2 && <><h3>Choose a player</h3><p className="step-description">Pick how the mixtape will look and feel.</p><div className="formats">{skins.map(skin=>{
                     const Icon=formats[skin]
                     return <button type="button" key={skin} aria-pressed={mix.skin===skin} onClick={()=>update({skin})}><Icon size={23}/><span><b>{skinName[skin]}</b><small>{formatNotes[skin]}</small></span>{mix.skin===skin && <Check size={17}/>}</button>
                   })}</div></>}
-                  {tab===3 && <><h3>Burn and share</h3><p className="step-description">Preview the gift, then make a link to send.</p><Sharing mix={mix} key={JSON.stringify(mix)}/></>}
+                  {tab===3 && <><h3>Burn and share</h3><p className="step-description">Preview the gift, then make a link to send.</p><Sharing mix={mix} draftId={id} key={id+JSON.stringify(mix)}/></>}
                 </div>
-                {tab<3 && <div className="step-foot">{tab>0?<button className="text-button" onClick={()=>setTab(tab-1)}><ArrowLeft size={17}/>Back</button>:<span/>}<button className="button" disabled={!hasSongs} onClick={()=>setTab(tab+1)}>{tab===0?'Add details':tab===1?'Choose player':'Continue to sharing'} <ArrowRight size={17}/></button></div>}
+                {tab<3 && <div className="step-foot">{tab>0?<button className="text-button" onClick={()=>goStep(tab-1)}><ArrowLeft size={17}/>Back</button>:<span/>}<button className="button" disabled={!hasSongs} onClick={()=>goStep(tab+1)}>{tab===0?'Add details':tab===1?'Choose player':'Continue to sharing'} <ArrowRight size={17}/></button></div>}
               </div>
               <aside className="preview-card" aria-label="Live preview">
                 <div className="preview-head"><h3>{mix.copy.preview_heading || 'Live preview'}</h3><span><i/> LIVE</span></div>

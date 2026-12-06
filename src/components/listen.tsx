@@ -67,7 +67,7 @@ export default function Listen() {
     }
   }
   return <Shell tagline={mix?.copy.brand_tagline}>
-    <main className="listen-main content-width" id="main">
+    <main className="listen-main content-width" id="main" tabIndex={-1}>
       {mix ? <Player mix={mix} progressKey={progress} haptics={haptics} reply={()=>{
         try { sessionStorage.setItem('mixtape.reply',JSON.stringify({recipient:mix.sender,sender:mix.recipient})) } catch {}
         router.push('/')

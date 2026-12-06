@@ -51,24 +51,33 @@ async function key(password: string, salt: Uint8Array<ArrayBuffer>) {
   const material = await crypto.subtle.importKey('raw', encoder.encode(password),'PBKDF2',false,['deriveKey'])
   return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
 }
-export async function encodeMix(mix: Mix, password?: string) {
+const encryptedOverhead = 16 + 12 + 16
+export function sharePayloadLength(compressedBytes: number, encrypted: boolean) {
+  return 3 + Math.ceil((compressedBytes + (encrypted ? encryptedOverhead : 0)) * 4 / 3)
+}
+export async function prepareShare(mix: Mix) {
   const validated = publishSchema.safeParse(mix)
   if (!validated.success) throw new Error('Add a title and at least one valid song, and check your cover URL.')
   const json = encoder.encode(JSON.stringify(validated.data))
   if (json.length > MAX_JSON_BYTES) throw new Error('This mixtape is too large to share.')
-  const bytes = await transform(json,true)
-  let payload = 'z1.' + base64(bytes)
-  if (password) {
-    if (password.length < 8) throw new Error('Use at least 8 characters for the password.')
-    const salt = crypto.getRandomValues(new Uint8Array(16))
-    const iv = crypto.getRandomValues(new Uint8Array(12))
-    const encrypted = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad},await key(password,salt),bytes))
-    const body = new Uint8Array(28+encrypted.length)
-    body.set(salt); body.set(iv,16); body.set(encrypted,28)
-    payload = 'e1.' + base64(body)
+  return transform(json,true)
+}
+export async function encodePreparedMix(bytes: Uint8Array<ArrayBuffer>, password?: string) {
+  if (sharePayloadLength(bytes.length,Boolean(password)) > MAX_LINK_PAYLOAD) {
+    throw new Error('This link is too long. Use generated art, an image URL, or shorter notes.')
   }
-  if (payload.length > MAX_LINK_PAYLOAD) throw new Error('This link is too long. Use generated art, an image URL, or shorter notes.')
-  return payload
+  if (!password) return 'z1.' + base64(bytes)
+  if (password.length < 8) throw new Error('Use at least 8 characters for the password.')
+  const salt = crypto.getRandomValues(new Uint8Array(16))
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const derived = await key(password,salt)
+  const encrypted = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad},derived,bytes))
+  const body = new Uint8Array(salt.length+iv.length+encrypted.length)
+  body.set(salt); body.set(iv,salt.length); body.set(encrypted,salt.length+iv.length)
+  return 'e1.' + base64(body)
+}
+export async function encodeMix(mix: Mix, password?: string) {
+  return encodePreparedMix(await prepareShare(mix),password)
 }
 function migrate(raw: unknown): Mix {
   const old = legacy.parse(raw)

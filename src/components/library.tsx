@@ -1,7 +1,7 @@
 'use client'
 import { useRef, useState } from 'react'
 import { Copy, Download, FolderOpen, Pencil, Trash2, Upload, Plus } from 'lucide-react'
-import { deleteDraft, libraryExport, loadLibrary, newDraft, parseImport, restoreLibrary, saveDraft, type Draft } from '@/lib/storage'
+import { deleteDraft, DraftConflict, draftRevision, libraryExport, loadLibrary, newDraft, parseImport, restoreLibrary, saveDraft, type Draft } from '@/lib/storage'
 import { downloadJson, slug } from '@/lib/artwork'
 import { Cover } from './art'
 
@@ -14,9 +14,12 @@ export function Library({drafts,onOpen,onChange,onNew}: {drafts:Draft[];onOpen:(
     onChange((await loadLibrary()).drafts)
     setNotice(message)
   }
-  async function action(callback:()=>Promise<void>,message:string) {
+  async function action(callback:()=>Promise<unknown>,message:string) {
     try { await callback(); await refresh(message) }
-    catch { setNotice('Local storage could not save this change. Export a backup before clearing space.') }
+    catch(cause) {
+      if(cause instanceof DraftConflict)await refresh('This draft changed in another tab. Review the latest version.')
+      else setNotice('Local storage could not save this change. Export a backup before clearing space.')
+    }
   }
   async function importFile(selected:File) {
     try {
@@ -41,7 +44,7 @@ export function Library({drafts,onOpen,onChange,onNew}: {drafts:Draft[];onOpen:(
         {rename === draft.id ? <form onSubmit={event=>{
           event.preventDefault()
           const title=String(new FormData(event.currentTarget).get('title')).trim()
-          if(title)void action(()=>saveDraft({...draft,updated:Date.now(),mix:{...draft.mix,title}}),'Mixtape renamed.').then(()=>setRename(''))
+          if(title)void action(()=>saveDraft({...draft,updated:Date.now(),mix:{...draft.mix,title}},draftRevision(draft)),'Mixtape renamed.').then(()=>setRename(''))
         }}><label>Mixtape title<input name="title" required maxLength={100} defaultValue={draft.mix.title}/></label><button className="button compact">Save name</button></form> :
           <><h2>{draft.mix.title || 'Untitled mixtape'}</h2><p className="field-hint">{draft.mix.tracks.length} tracks · {new Date(draft.updated).toLocaleDateString()}</p></>}
         <div className="button-row">
@@ -50,7 +53,7 @@ export function Library({drafts,onOpen,onChange,onNew}: {drafts:Draft[];onOpen:(
           <button type="button" className="icon" aria-label="Export mixtape" onClick={()=>downloadJson(draft.mix,slug(draft.mix.title)+'.json')}><Download size={17}/></button>
           <button type="button" className="icon danger" aria-label="Delete mixtape" onClick={()=>setConfirm(draft.id)}><Trash2 size={17}/></button>
         </div>
-        {confirm===draft.id && <div className="notice"><p>Delete this draft from this browser?</p><div className="button-row"><button className="button compact danger" onClick={()=>void action(()=>deleteDraft(draft.id),'Mixtape deleted.').then(()=>setConfirm(''))}>Delete draft</button><button className="button compact" onClick={()=>setConfirm('')}>Cancel</button></div></div>}
+        {confirm===draft.id && <div className="notice"><p>Delete this draft from this browser?</p><div className="button-row"><button className="button compact danger" onClick={()=>void action(()=>deleteDraft(draft.id,draftRevision(draft)),'Mixtape deleted.').then(()=>setConfirm(''))}>Delete draft</button><button className="button compact" onClick={()=>setConfirm('')}>Cancel</button></div></div>}
       </li>)}</ul>}
   </section>
 }

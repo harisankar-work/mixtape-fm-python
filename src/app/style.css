@@ -163,6 +163,7 @@ summary {cursor:pointer;font-weight:750;padding:9px 0}
 .track-edit {padding:12px;border-top:1px solid var(--line)}
 .error,.danger {color:var(--accent)}
 .notice {background:var(--mint);border:1px solid var(--line);padding:11px;border-radius:5px}
+.draft-conflict {display:grid;gap:8px;margin-bottom:16px}
 .notice.success {display:flex;gap:8px;align-items:center;font-weight:750}
 .modal {color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:16px;width:min(520px,calc(100% - 26px));max-height:calc(100dvh - 26px);margin:auto;overflow:auto}
 .modal.wide {width:min(900px,calc(100% - 26px))}

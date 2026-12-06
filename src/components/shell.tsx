@@ -25,7 +25,12 @@ export function Shell({children,navigation,tagline}: {children:ReactNode;navigat
     setTheme(next)
   }
   return <>
-    <a className="skip-link" href="#main">Skip to content</a>
+    <a className="skip-link" href="#main" onClick={event=>{
+      const main=document.getElementById('main')
+      if(!main)return
+      event.preventDefault()
+      main.focus()
+    }}>Skip to content</a>
     <header className="site-head"><div className="site-head-inner">
       <Link className="wordmark" href="/" aria-label="mixtape.fm home"><Disc3 size={25} strokeWidth={2.25}/><span>mixtape<span>.</span>fm</span></Link>
       {tagline && <small className="tagline">{tagline}</small>}
