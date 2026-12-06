@@ -2,7 +2,10 @@
 
 **A love letter, told through music.** Pick up to 20 YouTube tracks, write something personal, choose a player, and send a digital gift.
 
-[Open the live studio](https://mixtape-fm.vercel.app/)
+## Live demo
+
+- Create a mixtape with at least one YouTube song, then copy its gift link. [Open the studio](https://mixtape-fm.vercel.app/)
+- See what a recipient gets. Select **Open your gift** to reveal the dedication and tracklist. [Open the sample gift][sample-gift]
 
 ![The mixtape.fm studio and its live cover preview](docs/screenshots/studio.jpg)
 
@@ -66,3 +69,5 @@ Recipient links use the public studio domain by default. A separate deployment c
 The Vercel project uses the Other framework preset and serves the static `out/` directory. The app uses no server functions, data store, paid API, or hosted image processing. Hobby is for personal, non-commercial projects. Vercel documents 100 GB in included fast data transfer, 1 million CDN requests, and 100 deployments per day. Usage limits can pause features. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Vercel limits](https://vercel.com/docs/limits)
 
 Long notes and images can make links too long for messaging apps or QR codes. Use generated artwork, a shorter dedication, or JSON export if the link exceeds the limit. Official oEmbed does not provide reliable durations and can be blocked by the network or browser. The recipient shows duration once the YouTube player reports it. Videos can change availability at any time. An externally hosted image may display but refuse a Canvas export if its host blocks cross-origin access.
+
+[sample-gift]: https://mixtape-fm.vercel.app/listen/#mix=z1.eJxFkE1uwyAQha-Cptu4CrZlE3Y9QTdRVKnqgsK4IXYAAXEaWb57h0ZtdvPzvac3s8AMkm8g2zwhSHhhZ_udVUA2-MjyEVn0ysAGEjqDkQiqI2obLLp8b53PRfrqkCXvvv6VV3VjR3_GZ2K0n__UabSOKl1cg8oZY2nTxSXMv-TkC_k0DF3XaJpcowogc7wgia3BBHJQU8LChhvIZaX8UemRFu8LjEgz2JpG9KLR1cB1X7W7rapE19SVEHXb9tjXGpG8Z_LzhJvTgfO3T73jLTy-sS-ujD9uhHuC8ihYP9Yfj15gSg
