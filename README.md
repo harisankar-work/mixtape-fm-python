@@ -2,7 +2,7 @@
 
 Make a digital mixtape with YouTube tracks, a dedication, and a custom player. Send it as a link anyone can open without an account.
 
-[Open the studio](https://mixtape-fm.vercel.app/) · [Open the sample gift][sample-gift]
+[Live studio on Vercel](https://mixtape-fm.vercel.app/) · [Open the sample gift][sample-gift]
 
 ## Make and share a mixtape
 
