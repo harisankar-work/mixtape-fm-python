@@ -33,6 +33,7 @@ try {
   await expect(recipient).toHaveURL(recipientUrl)
   await open.click()
   await expect(recipient.getByRole('heading',{name:'Tracklist'})).toBeVisible()
+  await expect(recipient.getByRole('link',{name:'Open on YouTube'})).toHaveAttribute('href',/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/)
   console.log(`${engine}: studio and public sample gift passed at a mobile viewport.`)
 
   if (process.env.MIXTAPE_REAL_YOUTUBE === '1') {

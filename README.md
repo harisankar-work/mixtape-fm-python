@@ -5,7 +5,7 @@
 ## Live demo
 
 - Create a mixtape with at least one YouTube song, then copy its gift link. [Open the studio](https://mixtape-fm.vercel.app/)
-- See what a recipient gets. Select **Open your gift** to reveal the dedication and hear “Carefree” by Kevin MacLeod. [Open the sample gift][sample-gift]
+- See what a recipient gets. Select **Open your gift** to reveal the dedication and find “Carefree” by Kevin MacLeod. If YouTube blocks embedded playback, use **Open on YouTube**. [Open the sample gift][sample-gift]
 
 ![The mixtape.fm studio and its live cover preview](docs/screenshots/studio.jpg)
 
